@@ -1,348 +1,465 @@
-# Table of content
+<div align="center">
 
-- [Table of content](#table-of-content)
-- [Intro](#intro)
+# Libak Dynamic SOQL: JavaScript API Reference
+
+[← Back to README](README.md) · [Developer Guide](libak_dinamicSOQL_developer_guide.md) · [Apex API Reference](libak_DynamicSOQL.md)
+
+</div>
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
 - [Quick Start](#quick-start)
-  - [Build a regular query](#build-a-regular-query)
-  - [Build an aggregated query](#build-an-aggregated-query)
-- [Reference Guide](#reference-guide)
-  - [libak_DynamicSOQL](#dynamicsoql)
-    - [Constructor](#constructor)
-    - [Methods](#methods)
-  - [libak_DynamicSOQLFunction](#dynamicsoqlfunction)
-    - [Constructor](#constructor-1)
-  - [libak_DynamicSOQLConditionBlock](#dynamicsoqlconditionblock)
-    - [Constructor](#constructor-2)
-    - [Methods](#methods-1)
-  - [libak_DynamicSOQLCondition](#dynamicsoqlcondition)
-    - [Constructors](#constructors)
-  - [libak_DynamicSOQLOrderBy](#dynamicsoqlorderby)
-    - [Constructors](#constructors-1)
-  - [libak_DynamicSOQLGroupBy](#dynamicsoqlgroupby)
-    - [Constructors](#constructors-2)
-    - [Methods](#methods-2)
+- [Send the Query to Apex](#send-the-query-to-apex)
+- [DynamicSOQL](#dynamicsoql)
+- [DynamicSOQLFunction](#dynamicsoqlfunction)
+- [DynamicSOQLConditionBlock](#dynamicsoqlconditionblock)
+- [DynamicSOQLCondition](#dynamicsoqlcondition)
+- [DynamicSOQLOrderBy](#dynamicsoqlorderby)
+- [DynamicSOQLGroupBy](#dynamicsoqlgroupby)
 
-# Intro
+## Overview
 
-libak_DynamicSOQL JavaScript API is almost full mirror of Apex version and allows you to build the JSON representation of your query and then send it to the backend to process. This means you can build your query on the frontend and then process it on the backend, providing a seamless and efficient data retrieval solution.
+The JavaScript API is an almost complete mirror of the [Apex API](libak_DynamicSOQL.md). It builds the JSON representation of your query, which you send to the backend to process. This means you can build your query on the frontend and run it on the backend.
 
-It also enables you to build your query granularly, meaning you can prepare different parts of the query separately. For example, you can use the libak_DynamicSOQLConditionBlock and libak_DynamicSOQLCondition objects to prepare the JSON representation of your filters, and then build the WHERE clause on the backend.
+It also lets you build your query granularly: you can prepare different parts of the query separately. For example, you can use `DynamicSOQLConditionBlock` and `DynamicSOQLCondition` to prepare the JSON representation of your filters, and then build the `WHERE` clause on the backend.
 
-
-The library is built in Object Oriented style and contains the next classes:
-
-- **libak_DynamicSOQL** - the main class that represents SOQL.
-- **libak_DynamicSOQLCondition** - represents the part of 'WHERE' clause in a base format like `<FieldName> <operator> <value>'`.
-- **libak_DynamicSOQLConditionBlock** - used to combine **libak_DynamicSOQLCondition** or nested **libak_DynamicSOQLConditionBlock** and allows to build logical bloks with `OR | AND` keywords.
-- **libak_DynamicSOQLFunction** - represent SOQL Functions, for example: `COUNT(Id) alias`.
-- **libak_DynamicSOQLGroupBy** - represent `GROUP BY` clause and allows to build Aggregated Query.
-- **libak_DynamicSOQLOrderBy** - represent `ORDER BY` clause.
-
-# Quick Start
-
-## Build a regular query
+The classes are exported by the `c/soql` LWC module:
 
 ```javascript
-const soql = new libak_DynamicSOQL('Account')
+import {
+    DynamicSOQL,
+    DynamicSOQLConditionBlock,
+    DynamicSOQLCondition,
+    DynamicSOQLFunction,
+    DynamicSOQLOrderBy,
+    DynamicSOQLGroupBy
+} from 'c/soql';
+```
+
+| JavaScript class | Apex class | Represents |
+|---|---|---|
+| [`DynamicSOQL`](#dynamicsoql) | `libak_DynamicSOQL` | The main class that represents a SOQL query. |
+| [`DynamicSOQLCondition`](#dynamicsoqlcondition) | `libak_DynamicSOQLCondition` | One part of a `WHERE` clause in the form `<FieldName> <operator> <value>`. |
+| [`DynamicSOQLConditionBlock`](#dynamicsoqlconditionblock) | `libak_DynamicSOQLConditionBlock` | Combines conditions or nested blocks with `AND` / `OR`. |
+| [`DynamicSOQLFunction`](#dynamicsoqlfunction) | `libak_DynamicSOQLFunction` | A SOQL function, for example `COUNT(Id) alias`. |
+| [`DynamicSOQLGroupBy`](#dynamicsoqlgroupby) | `libak_DynamicSOQLGroupBy` | A `GROUP BY` clause, used to build aggregate queries. |
+| [`DynamicSOQLOrderBy`](#dynamicsoqlorderby) | `libak_DynamicSOQLOrderBy` | An `ORDER BY` clause. |
+
+> [!NOTE]
+> The JavaScript classes only hold data. There is no `stringify()` in JavaScript; the SOQL string is built and validated in Apex.
+
+## Quick Start
+
+### Build a regular query
+
+```javascript
+const soql = new DynamicSOQL('Account')
     .withField('Id')
     .withField('Name')
     .withConditions(
-        new libak_DynamicSOQLConditionBlock('AND')
-        .addCondition(new libak_DynamicSOQLCondition('Name', '=', 'Some Account Name'))
+        new DynamicSOQLConditionBlock('AND')
+        .addCondition(new DynamicSOQLCondition('Name', '=', 'Some Account Name'))
     )
-    .withOrderBy(new libak_DynamicSOQLOrderBy(['Name', 'Id']))
+    .withOrderBy(new DynamicSOQLOrderBy(['Name', 'Id']))
     .withSubQuery(
         'Contacts',
-        new libak_DynamicSOQL('Contact')
+        new DynamicSOQL('Contact')
         .withField('FirstName')
         .withField('Email')
         .withConditions(
-            new libak_DynamicSOQLConditionBlock('AND')
-            .addCondition(new libak_DynamicSOQLCondition('Email', '!=', null))
+            new DynamicSOQLConditionBlock('AND')
+            .addCondition(new DynamicSOQLCondition('Email', '!=', null))
         )
     );
 ```
 
-## Build an aggregated query
+### Build an aggregate query
 
 ```javascript
-const soql = new libak_DynamicSOQL('Opportunity')
+const soql = new DynamicSOQL('Opportunity')
     .withField('StageName')
-    .withFunction(new libak_DynamicSOQLFunction('SUM', 'Amount', 'amount'))
-    .withFunction(new libak_DynamicSOQLFunction('COUNT', 'Id', 'oppCount'))
-    .withFunction(new libak_DynamicSOQLFunction('AVG', 'Amount', 'avgAmount'))
+    .withFunction(new DynamicSOQLFunction('SUM', 'Amount', 'amount'))
+    .withFunction(new DynamicSOQLFunction('COUNT', 'Id', 'oppCount'))
+    .withFunction(new DynamicSOQLFunction('AVG', 'Amount', 'avgAmount'))
     .withGroupBy(
-        new libak_DynamicSOQLGroupBy(['StageName'])
+        new DynamicSOQLGroupBy(['StageName'])
         .withHaving(
-            new libak_DynamicSOQLConditionBlock('AND')
-            .addCondition(new libak_DynamicSOQLCondition(
-                new libak_DynamicSOQLFunction('SUM','Amount'), '>', 190)
+            new DynamicSOQLConditionBlock('AND')
+            .addCondition(new DynamicSOQLCondition(
+                new DynamicSOQLFunction('SUM','Amount'), '>', 190)
             )
         )
     );
 ```
 
+## Send the Query to Apex
 
-# Reference Guide
+Serialize the query with `JSON.stringify` and pass it to an Apex method. In Apex, rebuild it with [`libak_DynamicSOQL.Factory.build(String)`](libak_DynamicSOQL.md#libak_dynamicsoqlfactory):
 
-## libak_DynamicSOQL
+```javascript
+import getRecords from '@salesforce/apex/MyController.getRecords';
+
+const records = await getRecords({ soqlJson: JSON.stringify(soql) });
+```
+
+```apex
+public with sharing class MyController {
+    @AuraEnabled
+    public static List<SObject> getRecords(String soqlJson) {
+        libak_DynamicSOQL soql = Soql.factory.build(soqlJson);
+        return Database.query(soql.stringify());
+    }
+}
+```
+
+> [!WARNING]
+> `Factory.build(String)` sets the field path constructor only on the top-level query. A deserialized subquery (or a `DynamicSOQL` used as a condition value) that has its own conditions has no field path constructor, so `stringify()` throws a `NullPointerException`.
+
+`MyController` is an example name; `Soql.factory` is the factory from the [Developer Guide](libak_dinamicSOQL_developer_guide.md#step-2-create-the-factory). Use [`infoToFLSCheck()`](libak_DynamicSOQL.md#infotoflscheck) to check field-level security before running the query.
+
+## DynamicSOQL
+
+`class` · mirrors `libak_DynamicSOQL`
 
 ### Constructor
 
-- `libak_DynamicSOQL(sObjectName)`
+#### `new DynamicSOQL(sObjectName)`
 
-    **Params:**
-    - sObjectName : { String } - Api name of Sobject.
+| Parameter | Type | Description |
+|---|---|---|
+| `sObjectName` | `String` | API name of the sObject. |
 
 ```javascript
-const soql = new libak_DynamicSOQL('Account');
+const soql = new DynamicSOQL('Account');
 ```
 
 ### Methods
 
-The following are methods for libak_DynamicSOQL. All are instance methods.
+All methods are instance methods and return the current `DynamicSOQL`, so calls can be chained.
 
-- **withField:** adds a field to SELECT statement <br>
-`withField(fieldName): libak_DynamicSOQL` <br>
+#### `withField(fieldName)`
 
-    **Params:**
-    - fieldName : { String } - Api name of Sobject Field.
+Adds a field to the `SELECT` statement.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `fieldName` | `String` | Field API name or relationship path. |
+
+- **Returns:** `DynamicSOQL`
+
 ```javascript
-new libak_DynamicSOQL('Contact')
-.withField('Id')
-.withField('Account.Name')
-.withField('OwnerId')
+new DynamicSOQL('Contact')
+    .withField('Id')
+    .withField('Account.Name')
+    .withField('OwnerId');
 ```
 
-- **withFunction:** Adds a function to SELECT statement like "COUNT(Id) recordsCount" <br>
-`withFunction(function): libak_DynamicSOQL` <br>
-    **Params:**
-    - function : { libak_DynamicSOQLFunction } - [libak_DynamicSOQLFunction](#dynamicsoqlfunction) object from JS api.
+#### `withFunction(dynamicSOQLFunction)`
+
+Adds a function, such as `COUNT(Id) recordsCount`, to the `SELECT` statement.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `dynamicSOQLFunction` | [`DynamicSOQLFunction`](#dynamicsoqlfunction) | The function to add. |
+
+- **Returns:** `DynamicSOQL`
+
 ```javascript
-new libak_DynamicSOQL('Account')
-.withFunction(new libak_DynamicSOQLFunction('COUNT', ''));
+new DynamicSOQL('Account')
+    .withFunction(new DynamicSOQLFunction('COUNT', ''));
 ```
 
-- **withSubQuery:** Adds a subquery <br>
-`withSubQuery(relationshipName,  subQuery): libak_DynamicSOQL` <br>
-    **Params:**
-    - relationshipName : { String } - Relationship name of Sobject.
-    - subQuery : { libak_DynamicSOQL } - [libak_DynamicSOQL](#dynamicsoqlfunction).
+#### `withSubQuery(relationshipName, subQuery)`
+
+Adds a subquery.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `relationshipName` | `String` | Child relationship name, such as `Contacts`. |
+| `subQuery` | [`DynamicSOQL`](#dynamicsoql) | The query for the child object. |
+
+- **Returns:** `DynamicSOQL`
 
 ```javascript
-new libak_DynamicSOQL('Account')
-.withField('Name')
-.withSubQuery(
-    'Contacts',
-    new libak_DynamicSOQL('Contact')
+new DynamicSOQL('Account')
+    .withField('Name')
+    .withSubQuery(
+        'Contacts',
+        new DynamicSOQL('Contact')
         .withField('Id')
-)
+    );
 ```
 
-- **withConditions:** adds a condition block to the query<br>
-`withConditions(conditionBlock): libak_DynamicSOQL` <br>
-    **Params:**
-    - conditionBlock : { libak_DynamicSOQLConditionBlock } - [libak_DynamicSOQLConditionBlock](#dynamicsoqlconditionblock) object from JS api.
+#### `withConditions(conditionBlock)`
+
+Sets the condition block for the `WHERE` clause.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `conditionBlock` | [`DynamicSOQLConditionBlock`](#dynamicsoqlconditionblock) | The conditions to apply. |
+
+- **Returns:** `DynamicSOQL`
 
 ```javascript
-new libak_DynamicSOQL('Account')
-.withField('Id')
-.withConditions(
-    new libak_DynamicSOQLConditionBlock('AND')
-    .addCondition(new libak_DynamicSOQLCondition('Name', '=', 'Test'))
-    .addCondition(new libak_DynamicSOQLCondition('CreatedDate', '<', new Date()))
-)
+new DynamicSOQL('Account')
+    .withField('Id')
+    .withConditions(
+        new DynamicSOQLConditionBlock('AND')
+        .addCondition(new DynamicSOQLCondition('Name', '=', 'Test'))
+        .addCondition(new DynamicSOQLCondition('CreatedDate', '<', new Date()))
+    );
 ```
 
-- **withGroupBy:** Adds a GROUP BY statement to the query<br>
-`withGroupBy(libak_DynamicSOQLGroupBy groupBy): libak_DynamicSOQL` <br>
-    **Params:**
-    - groupBy : { libak_DynamicSOQLGroupBy } - [libak_DynamicSOQLGroupBy](#dynamicsoqlgroupby) object from JS api.
+#### `withGroupBy(groupBy)`
+
+Sets the `GROUP BY` clause.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `groupBy` | [`DynamicSOQLGroupBy`](#dynamicsoqlgroupby) | The grouping, with an optional `HAVING` clause. |
+
+- **Returns:** `DynamicSOQL`
 
 ```javascript
-new libak_DynamicSOQL('Opportunity')
-.withField('StageName')
-.withFunction(new libak_DynamicSOQLFunction('SUM', 'Amount', 'amount'))
-.withGroupBy(
-    new libak_DynamicSOQLGroupBy(['StageName'])
-    .withHaving(
-        new libak_DynamicSOQLConditionBlock('AND')
-        .addCondition(new libak_DynamicSOQLCondition(
-            new libak_DynamicSOQLFunction('SUM','Amount'), '>', 190)
+new DynamicSOQL('Opportunity')
+    .withField('StageName')
+    .withFunction(new DynamicSOQLFunction('SUM', 'Amount', 'amount'))
+    .withGroupBy(
+        new DynamicSOQLGroupBy(['StageName'])
+        .withHaving(
+            new DynamicSOQLConditionBlock('AND')
+            .addCondition(new DynamicSOQLCondition(
+                new DynamicSOQLFunction('SUM','Amount'), '>', 190)
+            )
         )
-    )
-)
+    );
 ```
 
-- **withOrderBy:** adds the ORDER BY statement to the query<br>
-`withOrderBy(orderBy): libak_DynamicSOQL` <br>
-    **Params:**
-    - orderBy : { libak_DynamicSOQLOrderBy } - [libak_DynamicSOQLOrderBy](#dynamicsoqlorderby) object from JS api.
+#### `withOrderBy(orderBy)`
+
+Sets the `ORDER BY` clause.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `orderBy` | [`DynamicSOQLOrderBy`](#dynamicsoqlorderby) | The ordering. |
+
+- **Returns:** `DynamicSOQL`
 
 ```javascript
-new libak_DynamicSOQL('Account')
-.withField('Name')
-.withOrderBy(new libak_DynamicSOQLOrderBy(['Name']))
+new DynamicSOQL('Account')
+    .withField('Name')
+    .withOrderBy(new DynamicSOQLOrderBy(['Name']));
 ```
 
-- **withOffset:** adds OFFSET statement to SOQL<br>
-`withOffset(offsetNumber): libak_DynamicSOQL` <br>
+#### `withOffset(offsetNumber)`
 
-    **Params:**
-    - offsetNumber : { Number }
+Adds an `OFFSET` clause.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `offsetNumber` | `Number` | Number of rows to skip. |
+
+- **Returns:** `DynamicSOQL`
 
 ```javascript
-new libak_DynamicSOQL('Account')
-.withField('Id')
-.withOffset(0)
-.withLimit(10)
+new DynamicSOQL('Account')
+    .withField('Id')
+    .withOffset(0)
+    .withLimit(10);
 ```
 
-- **withLimit:** adds LIMIT statement to SOQL<br>
-`withLimit(limitNumber): libak_DynamicSOQL` <br>
-    **Params:**
-    - limitNumber : { Number }
+#### `withLimit(limitNumber)`
+
+Adds a `LIMIT` clause.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `limitNumber` | `Number` | Maximum number of rows to return. |
+
+- **Returns:** `DynamicSOQL`
 
 ```javascript
-new libak_DynamicSOQL('Account')
-.withField('Id')
-.withOffset(0)
-.withLimit(10)
+new DynamicSOQL('Account')
+    .withField('Id')
+    .withLimit(10);
 ```
 
-## libak_DynamicSOQLFunction
+## DynamicSOQLFunction
+
+`class` · mirrors `libak_DynamicSOQLFunction`
 
 ### Constructor
 
-- `libak_DynamicSOQLFunction(functionName, fieldName, alias)`
-    **Params:**
-    - functionName : { String }
-    - fieldName : { String }
-    - alias : { String }
+#### `new DynamicSOQLFunction(functionName, fieldName, alias)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `functionName` | `String` | SOQL function name, such as `COUNT` or `SUM`. |
+| `fieldName` | `String` | Optional. The field the function applies to. |
+| `alias` | `String` | Optional. The alias for the result. |
 
 ```javascript
-const soqlFunction = new libak_DynamicSOQLFunction('COUNT', 'Id', 'recordsCount');
+const soqlFunction = new DynamicSOQLFunction('COUNT', 'Id', 'recordsCount');
 ```
 
-## libak_DynamicSOQLConditionBlock
+## DynamicSOQLConditionBlock
+
+`class` · mirrors `libak_DynamicSOQLConditionBlock`
 
 ### Constructor
 
+#### `new DynamicSOQLConditionBlock(operator)`
 
-- `libak_DynamicSOQLConditionBlock(operator)`
-    **Params:**
-    - operator : { String } - Could be `"AND|OR"`
+| Parameter | Type | Description |
+|---|---|---|
+| `operator` | `String` | `AND` or `OR`. |
 
 ```javascript
-const conditionBlock = new libak_DynamicSOQLConditionBlock('AND')
+const conditionBlock = new DynamicSOQLConditionBlock('AND');
 ```
 
 ### Methods
 
-The following are methods for libak_DynamicSOQL. All are instance methods.
+All methods are instance methods and return the current block.
 
-- **addCondition:** adds a condition to the current block<br>
-`addCondition(condition): libak_DynamicSOQLConditionBlock` <br>
-    **Params:**
-    - condition : { libak_DynamicSOQLCondition } - [libak_DynamicSOQLCondition](#dynamicsoqlcondition) object from JS api.
+#### `addCondition(condition)`
+
+Adds a condition to the current block.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `condition` | [`DynamicSOQLCondition`](#dynamicsoqlcondition) | The condition to add. |
+
+- **Returns:** `DynamicSOQLConditionBlock`
 
 ```javascript
-const conditionBlock = new libak_DynamicSOQLConditionBlock('AND')
-.addCondition(new libak_DynamicSOQLCondition('Name', '=', 'Test_1'));
+const conditionBlock = new DynamicSOQLConditionBlock('AND')
+    .addCondition(new DynamicSOQLCondition('Name', '=', 'Test_1'));
 ```
 
-- **addConditionBlock:** adds new condition block that will be added to the current one. It allow to build complex conditions like `(condition OR condition) AND condition`<br>
-`addConditionBlock(conditionBlock): libak_DynamicSOQLConditionBlock` <br>
-    **Params:**
-    - conditionBlock : { libak_DynamicSOQLConditionBlock } - [libak_DynamicSOQLConditionBlock](#dynamicsoqlconditionblock) object from JS api.
+#### `addConditionBlock(conditionBlock)`
+
+Adds a nested condition block to the current one, so you can build conditions like `(condition OR condition) AND condition`.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `conditionBlock` | [`DynamicSOQLConditionBlock`](#dynamicsoqlconditionblock) | The block to nest. |
+
+- **Returns:** `DynamicSOQLConditionBlock`
 
 ```javascript
-const conditionBlock = new libak_DynamicSOQLConditionBlock('AND')
-.addCondition(new libak_DynamicSOQLCondition('Name', '=', 'Test1'))
-.addConditionBlock(
-    new libak_DynamicSOQLConditionBlock('OR')
-    .addCondition(new libak_DynamicSOQLCondition('Phone', '=', '12345'))
-    .addCondition(new libak_DynamicSOQLCondition('Phone', '=', '123456'))
-);
+const conditionBlock = new DynamicSOQLConditionBlock('AND')
+    .addCondition(new DynamicSOQLCondition('Name', '=', 'Test1'))
+    .addConditionBlock(
+        new DynamicSOQLConditionBlock('OR')
+        .addCondition(new DynamicSOQLCondition('Phone', '=', '12345'))
+        .addCondition(new DynamicSOQLCondition('Phone', '=', '123456'))
+    );
 ```
 
-- **switchOperator** Changes the operator. Could be either `"OR|AND"`<br>
-`switchOperator(operator): libak_DynamicSOQLConditionBlock`
-    **Params:**
-    - operator : { String }
+#### `switchOperator(operator)`
+
+Changes the logical operator.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `operator` | `String` | `AND` or `OR`. |
+
+- **Returns:** `DynamicSOQLConditionBlock`
 
 ```javascript
-const conditionBlock = new libak_DynamicSOQLConditionBlock('AND')
+const conditionBlock = new DynamicSOQLConditionBlock('AND');
 conditionBlock.switchOperator('OR');
 ```
 
-## libak_DynamicSOQLCondition
+## DynamicSOQLCondition
 
-### Constructors
+`class` · mirrors `libak_DynamicSOQLCondition`
 
-- `libak_DynamicSOQLCondition(fieldName, operator, value)`
-    **Params:**
-    - fieldName : { String } - Sobject field api name
-    - operator : { String } - SOQL condition operators like `=|!=|<|<=|>|>=|LIKE|IN|NOT IN|INCLUDES|EXCLUDES`
-    - value : { Any } - value for condition. It could be any possible values like primitives, arrays of primitives or another libak_DynamicSOQL
+### Constructor
+
+#### `new DynamicSOQLCondition(fieldName, operator, value)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `fieldName` | `String` \| [`DynamicSOQLFunction`](#dynamicsoqlfunction) | Field API name (or path, such as `Account.Name`), or a function for `HAVING` clauses. |
+| `operator` | `String` | One of `=`, `!=`, `<`, `<=`, `>`, `>=`, `LIKE`, `IN`, `NOT IN`, `INCLUDES`, `EXCLUDES`. Add `:` for a bind variable, such as `IN:`. |
+| `value` | `Any` | A primitive, a `Date`, an array of values, or another `DynamicSOQL` for a semi-join. `null` or omitted means `null`. |
 
 ```javascript
-const booleanCondition  = new libak_DynamicSOQLCondition('isActive', '=', true);
-const numberCondition   = new libak_DynamicSOQLCondition('Amount', '>=', 100);
-const dateCondition     = new libak_DynamicSOQLCondition('CreatedDate', '>=', new Date());
-const functionCondition = new libak_DynamicSOQLCondition(new libak_DynamicSOQLFunction('COUNT', 'Id'), '>', 10);
-const stringCondition   = new libak_DynamicSOQLCondition('Name', '=', "It's a string");
-const arrayCondition    = new libak_DynamicSOQLCondition('Name', 'IN', ['It\'s a string', 'It\'s another string']);
-const soqlAsCondition   = new libak_DynamicSOQLCondition('AccountId', 'IN',
-    new libak_DynamicSOQL('Account')
+const booleanCondition  = new DynamicSOQLCondition('IsDeleted', '=', false);
+const numberCondition   = new DynamicSOQLCondition('Amount', '>=', 100);
+const dateCondition     = new DynamicSOQLCondition('CreatedDate', '>=', new Date());
+const functionCondition = new DynamicSOQLCondition(new DynamicSOQLFunction('COUNT', 'Id'), '>', 10);
+const stringCondition   = new DynamicSOQLCondition('Name', '=', "It's a string");
+const arrayCondition    = new DynamicSOQLCondition('Name', 'IN', ['It\'s a string', 'It\'s another string']);
+const soqlAsCondition   = new DynamicSOQLCondition('AccountId', 'IN',
+    new DynamicSOQL('Account')
     .withField('Id')
     .withConditions(
-        new libak_DynamicSOQLConditionBlock('AND')
-        .addCondition(new libak_DynamicSOQLCondition('Industry', '=', 'Government'))
+        new DynamicSOQLConditionBlock('AND')
+        .addCondition(new DynamicSOQLCondition('Industry', '=', 'Government'))
     )
 );
 ```
 
-## libak_DynamicSOQLOrderBy
+## DynamicSOQLOrderBy
 
-### Constructors
+`class` · mirrors `libak_DynamicSOQLOrderBy`
 
-- `libak_DynamicSOQLOrderBy(List<String> orderByFields, Boolean isDESC, Boolean isNullsFirst)`
-    **Params:**
-    - orderByFields : { String[] } - Sobject field api names
-    - isDESC : { Boolean } - flag to set ordering direction.
-    - isNullsFirst : { Boolean } - flag to set ordering of nulls
+### Constructor
+
+#### `new DynamicSOQLOrderBy(orderByFields, isDESC, isNullsFirst)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `orderByFields` | `String[]` | Field API names. |
+| `isDESC` | `Boolean` | Optional, default `false`. Sort in descending order. |
+| `isNullsFirst` | `Boolean` | Optional, default `false`. Put nulls first. |
+
+- **Throws:** `Error` if `orderByFields` isn't an array.
 
 ```javascript
-const orderBy = new libak_DynamicSOQLOrderBy(['Name', 'Id'], true, true);
+const orderBy = new DynamicSOQLOrderBy(['Name', 'Id'], true, true);
 ```
 
-## libak_DynamicSOQLGroupBy
+## DynamicSOQLGroupBy
 
-### Constructors
+`class` · mirrors `libak_DynamicSOQLGroupBy`
 
-The following are constructors for libak_DynamicSOQL.
+### Constructor
 
-- `libak_DynamicSOQLGroupBy(List<String> fieldGroupByList)`
-    **Params:**
-    - orderByFields : { String[] } - Sobject field api names
+#### `new DynamicSOQLGroupBy(fieldGroupByList)`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `fieldGroupByList` | `String[]` | Field API names to group by. |
+
+- **Throws:** `Error` if `fieldGroupByList` isn't an array.
+
 ```javascript
-const groupBy = new libak_DynamicSOQLGroupBy(['StageName']);
+const groupBy = new DynamicSOQLGroupBy(['StageName']);
 ```
 
 ### Methods
 
-The following are methods for libak_DynamicSOQL. All are instance methods.
+#### `withHaving(conditionBlock)`
 
-- **withHaving:** adds HAVING clause to the GROUP BY clause<br>
-`withHaving(libak_DynamicSOQLConditionBlock conditionBlock): libak_DynamicSOQLGroupBy`
-    **Params:**
-    - conditionBlock : { libak_DynamicSOQLConditionBlock } - [libak_DynamicSOQLConditionBlock](#dynamicsoqlconditionblock) object from JS api.
+Adds a `HAVING` clause to the `GROUP BY` clause.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `conditionBlock` | [`DynamicSOQLConditionBlock`](#dynamicsoqlconditionblock) | The `HAVING` conditions. |
+
+- **Returns:** `DynamicSOQLGroupBy`
 
 ```javascript
-const groupBy = new libak_DynamicSOQLGroupBy(['Name'])
-.withHaving(
-    new libak_DynamicSOQLConditionBlock('AND')
-    .addCondition(new libak_DynamicSOQLCondition(new libak_DynamicSOQLFunction('COUNT', 'Name'), '>', 10))
-);
+const groupBy = new DynamicSOQLGroupBy(['Name'])
+    .withHaving(
+        new DynamicSOQLConditionBlock('AND')
+        .addCondition(new DynamicSOQLCondition(new DynamicSOQLFunction('COUNT', 'Name'), '>', 10))
+    );
 ```
